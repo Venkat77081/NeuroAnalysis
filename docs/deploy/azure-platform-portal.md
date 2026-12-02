@@ -18,6 +18,8 @@ Example names: region **Central India**, resource group `nc-prod`, domain `examp
 **Tip:** each "Create" page has tabs (Basics, Networking, …). Anything not mentioned here can stay
 at its default.
 
+**Templates:** the Key Vault template, the list of secrets, the settings files and the start scripts are ready to fill in [`azure-templates/`](azure-templates/README.md).
+
 ---
 
 ## Step 1: Resource group and budget

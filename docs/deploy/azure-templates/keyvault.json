@@ -1,0 +1,86 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "NeuroCapture Key Vault (platform or hospital): RBAC, soft delete, purge protection; the VM's managed identity may read secrets, the admin may manage them. Secrets are loaded afterwards with load-secrets.sh or in the portal."
+  },
+  "parameters": {
+    "vaultName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 24,
+      "metadata": {
+        "description": "Globally unique, e.g. nc-kv-abc12 (platform) or nc-hosp-kv-abc12 (hospital)"
+      }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]"
+    },
+    "vmPrincipalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Object (principal) ID of the VM's system-assigned managed identity: VM → Identity → Object (principal) ID"
+      }
+    },
+    "adminPrincipalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional: object ID of the person who loads the secrets (Entra ID → Users → Object ID). Leave empty to assign it by hand."
+      }
+    }
+  },
+  "variables": {
+    "secretsUser": "4633458b-17de-408a-b874-0445c86b69e6",
+    "secretsOfficer": "b86a8fe4-44ce-4948-aee5-eccb2c155cd7"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.KeyVault/vaults",
+      "apiVersion": "2023-07-01",
+      "name": "[parameters('vaultName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "tenantId": "[subscription().tenantId]",
+        "sku": { "family": "A", "name": "standard" },
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 90,
+        "enablePurgeProtection": true,
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[format('Microsoft.KeyVault/vaults/{0}', parameters('vaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('vaultName')), parameters('vmPrincipalId'), variables('secretsUser'))]",
+      "dependsOn": ["[resourceId('Microsoft.KeyVault/vaults', parameters('vaultName'))]"],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('secretsUser'))]",
+        "principalId": "[parameters('vmPrincipalId')]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[not(empty(parameters('adminPrincipalId')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[format('Microsoft.KeyVault/vaults/{0}', parameters('vaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('vaultName')), parameters('adminPrincipalId'), variables('secretsOfficer'))]",
+      "dependsOn": ["[resourceId('Microsoft.KeyVault/vaults', parameters('vaultName'))]"],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('secretsOfficer'))]",
+        "principalId": "[parameters('adminPrincipalId')]",
+        "principalType": "User"
+      }
+    }
+  ],
+  "outputs": {
+    "vaultUri": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.KeyVault/vaults', parameters('vaultName')), '2023-07-01').vaultUri]"
+    }
+  }
+}

@@ -15,6 +15,8 @@ has the same platform steps.
 
 Prefer the Azure portal (clicks instead of commands)? See [`azure-platform-portal.md`](azure-platform-portal.md).
 
+**Templates:** the Key Vault template, the list of secrets, the settings files and the start scripts are ready to fill in [`azure-templates/`](azure-templates/README.md).
+
 ---
 
 ## 1. What the platform holds, and what it never holds
@@ -28,24 +30,25 @@ That is why the platform has **no storage account for videos**.
 ## 2. Architecture
 
 ```
-  Patients' and clinic phones          Staff browsers (dashboard)
-            │  HTTPS                          │  HTTPS
-            ▼                                 ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │  api.example.in / dashboard.example.in  (public IP, NSG 443) │
-   │  VM nc-api: Ubuntu 24.04 + Docker                         │
-   │    Caddy (TLS, Let's Encrypt) ──► API container :8000     │
-   │                              └──► dashboard static files  │
-   │    managed identity ──► Key Vault (secrets)               │
-   └───────┬──────────────────────────────┬───────────────────┘
-           │ private VNet                 │ SMTP 587
-   ┌───────▼───────────────┐   ┌──────────▼─────────────────────┐
-   │ PostgreSQL Flexible   │   │ Azure Communication Services    │
-   │ (private, backups)    │   │ Email: staff invites, app codes │
-   └───────────────────────┘   └─────────────────────────────────┘
+  Patients' and clinic phones           Staff browsers (dashboard)
+            │ HTTPS                            │ HTTPS
+            ▼                                  ▼
+  ┌──────────────────────────────────────────────────────────────┐
+  │ api.example.in, dashboard.example.in (public IP, port 443)   │
+  │ VM nc-api: Ubuntu 24.04 + Docker                             │
+  │   Caddy (TLS, Let's Encrypt) ──► API container :8000         │
+  │                              └──► dashboard static files     │
+  │   managed identity ──► Key Vault (secrets)                   │
+  └──────────────────────────────────────────────────────────────┘
+            │ private VNet                     │ SMTP 587
+            ▼                                  ▼
+  ┌────────────────────────┐        ┌──────────────────────────────────┐
+  │ PostgreSQL Flexible    │        │ Azure Communication Services     │
+  │ (private, backups)     │        │ Email: staff invites, app codes  │
+  └────────────────────────┘        └──────────────────────────────────┘
 
-   Phones ──(write-only upload link signed by the platform)──► hospital's own Blob container
-   Browser ──(10-minute token from the platform)──► hospital connector (names, videos, reports)
+  Phones ──(write-only upload link signed by the platform)──► hospital's own Blob container
+  Browser ──(10-minute token from the platform)──► hospital connector (names, videos, reports)
 ```
 
 ## 3. Resources to create (per market)

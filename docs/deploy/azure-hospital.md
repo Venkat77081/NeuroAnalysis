@@ -10,6 +10,8 @@ The NeuroCapture platform (API and dashboards) is run by NeuroCapture: see
 
 Prefer the Azure portal (clicks instead of commands)? See [`azure-hospital-portal.md`](azure-hospital-portal.md).
 
+**Templates:** the Key Vault template, the list of secrets, the settings files and the start scripts are ready to fill in [`azure-templates/`](azure-templates/README.md).
+
 ---
 
 ## 1. What runs at the hospital, and why
@@ -27,25 +29,30 @@ results. It never learns names, MRNs, contact details, videos or biomarker resul
 ## 2. Architecture
 
 ```
- Hospital network (on-premises)                 Hospital's Azure subscription (resource group nc-hosp)
- ┌──────────────────────────┐   VPN Gateway /   ┌─────────────────────────────────────────────────────┐
- │ EHR / HIS: FHIR R4 or SQL │◄─ ExpressRoute ──►│ VNet 10.50.0.0/16                                   │
- │ Doctors' and desk PCs     │                   │  ┌──────────────────────────────────────────────┐  │
- │ Clinic phones (Wi-Fi)     │──── HTTPS ───────►│  │ VM nc-connector (Ubuntu + Docker)            │  │
- └──────────────────────────┘                   │  │  Caddy TLS :443 ──► connector :8100          │  │
-                                                │  │  data disk /srv/ncc/data: signing key,       │  │
- NeuroCapture platform (fixed IP) ─ HTTPS ─────►│  │    TAKE KEYS (backed up)                      │  │
-   health checks, signed calls                  │  │  managed identity ─► Key Vault, Blob          │  │
-                                                │  └───────┬──────────────────────┬───────────────┘  │
-                                                │          │ private              │                    │
-                                                │  ┌───────▼─────────┐  ┌─────────▼──────────────┐   │
-                                                │  │ PostgreSQL       │  │ Storage account        │   │
-                                                │  │ Flexible (B1ms)  │  │ container               │   │
-                                                │  │ NCID↔MRN, logs   │  │ neurocapture-takes      │◄──┼── Phones anywhere:
-                                                │  └─────────────────┘  │ (encrypted takes,       │   │   write-only upload
-                                                │                       │  encrypted reports)     │   │   links from the platform
-                                                │                       └────────────────────────┘   │
-                                                └─────────────────────────────────────────────────────┘
+  Hospital network (on-premises)
+  ┌───────────────────────────┐
+  │ EHR / HIS: FHIR R4 or SQL │◄──── VPN Gateway / ExpressRoute ────┐
+  │ Doctors' and desk PCs     │───── HTTPS ───────────────────────┐ │
+  │ Clinic phones (Wi-Fi)     │                                   │ │
+  └───────────────────────────┘                                   │ │
+  NeuroCapture platform (fixed IP) ── HTTPS: health checks ─────┐ │ │
+                                                                ▼ ▼ ▼
+  Hospital's Azure subscription (resource group nc-hosp), VNet 10.50.0.0/16
+  ┌──────────────────────────────────────────────────────────────────┐
+  │ VM nc-connector (Ubuntu + Docker)                                │
+  │   Caddy TLS :443 ──► connector :8100 (+ biomarker analysis)      │
+  │   data disk /srv/ncc/data: signing key, TAKE KEYS (backed up)    │
+  │   managed identity ──► Key Vault, Blob container                 │
+  └──────────────────────────────────────────────────────────────────┘
+            │ private                          │ read; write reports
+            ▼                                  ▼
+  ┌───────────────────────────┐     ┌──────────────────────────────┐
+  │ PostgreSQL Flexible B1ms  │     │ Storage account, container   │
+  │ NCID ↔ MRN, activity log, │     │ neurocapture-takes:          │
+  │ reviews, biomarker runs   │     │ encrypted takes and reports  │
+  └───────────────────────────┘     └──────────────────────────────┘
+                                               ▲
+  Phones anywhere ── write-only upload links ──┘ (signed by the platform)
 ```
 
 ## 3. Resources to create (in the hospital's subscription)

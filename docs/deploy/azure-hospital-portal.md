@@ -25,6 +25,8 @@ Example names: region **Central India**, resource group `nc-hosp`, the hospital 
 You also need your EHR's FHIR R4 base URL, MRN identifier system and a read-only token, **or** a
 read-only SQL user on four views (`connector/sql/sample_views.sql`).
 
+**Templates:** the Key Vault template, the list of secrets, the settings files and the start scripts are ready to fill in [`azure-templates/`](azure-templates/README.md).
+
 ---
 
 ## Step 1: Resource group and budget
